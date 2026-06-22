@@ -1,3 +1,5 @@
+> 🛠️ **Customized fork.** Adds native Cinemeta `#DUPE#` title resolution (regional/duplicate IMDb entries resolve to their real title via TheTVDB) and is part of a self-hosted media stack — see **[FORK.md](FORK.md)**. Everything below is upstream's documentation.
+
 <p align="center">
     <picture>
           <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/selfhst/icons/png/aiostreams-light.png">
