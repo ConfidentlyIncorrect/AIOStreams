@@ -39,6 +39,20 @@ export class MetadataService {
     return !isNaN(date.getTime()) && date > new Date();
   }
 
+  /**
+   * Cinemeta de-duplicates shows with multiple regional IMDb entries (e.g. Mayday /
+   * Air Crash Investigation / Air Disasters) by renaming the duplicate's `name` to the
+   * literal "#DUPE#" and its slug to "<type>/dupe-<canonicalId>".
+   */
+  private static isDupeMarker(
+    name?: string | null,
+    slug?: string | null
+  ): boolean {
+    if ((name ?? '').trim() === '#DUPE#') return true;
+    const s = (slug ?? '').toLowerCase().trim();
+    return s.startsWith('dupe-') || s.includes('/dupe-');
+  }
+
   public async getMetadata(
     id: ParsedId,
     type: (typeof TYPES)[number]
@@ -287,7 +301,38 @@ export class MetadataService {
             // Process IMDb results
             if (imdbResult.status === 'fulfilled' && imdbResult.value) {
               const cinemetaData = imdbResult.value;
-              if (cinemetaData.name)
+              // Cinemeta renames de-duplicated regional entries to "#DUPE#" but still
+              // carries the correct `tvdb_id`. The dupe's own IMDb id is dead at IMDb/TMDB,
+              // so the parallel TVDB-by-imdb lookup above returns nothing and we'd otherwise
+              // search the literal "dupe". Resolve the real title from TheTVDB via that id.
+              const isDupe = MetadataService.isDupeMarker(
+                cinemetaData.name,
+                cinemetaData.slug
+              );
+              const cinemetaTvdbId = Number(cinemetaData.tvdb_id);
+              const dupeTvdbId =
+                isDupe && tvdbId == null && Number.isInteger(cinemetaTvdbId)
+                  ? IdParser.parse(`tvdb:${cinemetaTvdbId}`, type)
+                  : null;
+              if (dupeTvdbId) {
+                try {
+                  const dupeTvdb = await new TVDBMetadata({
+                    apiKey: this.config.tvdbApiKey,
+                  }).getMetadata(dupeTvdbId);
+                  if (dupeTvdb?.title) {
+                    titles.unshift({ title: dupeTvdb.title });
+                    if (dupeTvdb.titles) titles.push(...dupeTvdb.titles);
+                    if (dupeTvdb.year && !year) year = dupeTvdb.year;
+                    if (dupeTvdb.yearEnd && !yearEnd) yearEnd = dupeTvdb.yearEnd;
+                    tvdbId = dupeTvdb.tvdbId ?? cinemetaTvdbId;
+                  }
+                } catch (error) {
+                  logger.warn(
+                    `Failed to resolve #DUPE# via TheTVDB for ${id.fullId}: ${error}`
+                  );
+                }
+              }
+              if (cinemetaData.name && !isDupe)
                 titles.unshift({ title: cinemetaData.name });
               if (cinemetaData.releaseInfo && !year) {
                 if (cinemetaData.releaseInfo) {

@@ -1160,6 +1160,9 @@ export const MetaSchema = MetaPreviewSchema.extend({
   poster: z.string().or(z.null()).optional(),
   background: z.string().or(z.null()).optional(),
   logo: z.string().or(z.null()).optional(),
+  // Cinemeta extras used to repair de-duplicated "#DUPE#" entries (metadata/service.ts).
+  slug: z.string().or(z.null()).optional(),
+  tvdb_id: z.union([z.number(), z.string()]).or(z.null()).optional(),
   videos: z.array(MetaVideoSchema).or(z.null()).optional(),
   runtime: z.coerce.string().or(z.null()).optional(),
   language: z.string().or(z.null()).optional(),
