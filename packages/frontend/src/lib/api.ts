@@ -3,6 +3,12 @@
  *
  */
 
+import type {
+  CommunityItemMine,
+  CommunityItemPublic,
+  CommunityKind,
+} from '@aiostreams/core';
+
 // =============================================================================
 // Types
 // =============================================================================
@@ -193,7 +199,11 @@ export async function api<T>(
 // =============================================================================
 
 // Import types from core package (types only)
-import type { UserData, ParsedStream } from '@aiostreams/core';
+import type {
+  UserData,
+  ParsedStream,
+  PlatformDescriptor,
+} from '@aiostreams/core';
 
 /**
  * User configuration response types
@@ -228,11 +238,6 @@ interface ResolveSyncedResponse {
   errors?: { url: string; error: string }[];
 }
 
-interface FormatStreamResponse {
-  name: string;
-  description: string;
-}
-
 interface CatalogInfo {
   id: string;
   type: string;
@@ -253,6 +258,8 @@ interface GDriveTokenResponse {
 export interface SessionUser {
   username: string;
   isAdmin: boolean;
+  permissions: string[];
+  source: 'password' | 'oidc';
 }
 
 export async function login(username: string, password: string) {
@@ -357,6 +364,54 @@ export async function changePassword(
 }
 
 /**
+ * Saved configurations, keyed to the signed-in session rather than to a
+ * uuid + password the browser has to keep hold of.
+ */
+export interface ConfigProfile {
+  id: string;
+  uuid: string;
+  label: string;
+  alias: string | null;
+  needsRelink: boolean;
+  lastOpenedAt?: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export async function listConfigProfiles() {
+  return api<{ profiles: ConfigProfile[]; limit: number }>('/profiles');
+}
+
+export async function saveConfigProfile(
+  uuid: string,
+  password: string,
+  label?: string
+) {
+  return api<{ profile: ConfigProfile }>('POST /profiles', {
+    body: { uuid, password, label },
+  });
+}
+
+export async function updateConfigProfile(
+  id: string,
+  fields: { label?: string; alias?: string | null }
+) {
+  return api<{ profile: ConfigProfile }>(`PATCH /profiles/${id}`, {
+    body: fields,
+  });
+}
+
+export async function deleteConfigProfile(id: string) {
+  return api<{ deleted: boolean }>(`DELETE /profiles/${id}`);
+}
+
+export async function openConfigProfile(id: string) {
+  return api<{ uuid: string; password: string; encryptedPassword: string }>(
+    `POST /profiles/${id}/open`
+  );
+}
+
+/**
  * Resolve synced items (regex patterns and/or stream expressions) from URLs
  */
 export async function resolveSynced(
@@ -396,15 +451,6 @@ export async function resolveStreamExpressions(
 ) {
   const result = await resolveSynced({ selUrls: urls }, credentials);
   return { expressions: result.expressions || [], errors: result.errors };
-}
-
-/**
- * Format stream for display
- */
-export async function getFormattedStream(stream: ParsedStream, context?: any) {
-  return api<FormatStreamResponse>('POST /format', {
-    body: { stream, context },
-  });
 }
 
 /**
@@ -496,6 +542,207 @@ export async function fetchUserAnalytics(
   });
 }
 
+export type LinkedAccountPlatformId = 'stremio' | 'aiomanager';
+
+export type LinkedAccountPlatformInfo = PlatformDescriptor;
+
+export interface LinkedAccount {
+  id: string;
+  platform: LinkedAccountPlatformId;
+  label: string;
+  identity: string | null;
+  config: {
+    instanceUrl?: string;
+    mintedSession?: boolean;
+    manifestUrls: string[];
+  };
+  autoPush: boolean;
+  lastSyncedAt?: number;
+  lastStatus?: 'ok' | 'error' | 'expired';
+  lastError?: string;
+  lastPushedManifestHash?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface LinkedAccountProbeResult {
+  ok: boolean;
+  message?: string;
+  version?: string;
+}
+
+export interface LinkedAccountPushResult {
+  outcomes: Array<{
+    url: string;
+    status: 'installed' | 'refreshed' | 'unchanged';
+  }>;
+}
+
+export interface LinkedAccountPushAllResult {
+  id: string;
+  label: string;
+  ok: boolean;
+  error?: string;
+}
+
+type Credentials = { uuid: string; password: string };
+
+function authed(credentials: Credentials) {
+  return {
+    headers: {
+      Authorization: basicAuthHeader(credentials.uuid, credentials.password),
+    },
+  };
+}
+
+export async function fetchLinkedAccountPlatforms(credentials: Credentials) {
+  return api<LinkedAccountPlatformInfo[]>(
+    'GET /linked-accounts/platforms',
+    authed(credentials)
+  );
+}
+
+export async function fetchLinkedAccounts(credentials: Credentials) {
+  return api<LinkedAccount[]>('GET /linked-accounts', authed(credentials));
+}
+
+// =============================================================================
+// Community sharing
+// =============================================================================
+
+export interface SubmitCommunityFormatterInput extends Record<string, unknown> {
+  name: string;
+  description: string;
+  author: string;
+  version?: string;
+  tags?: string[];
+  payload: { name: string; description: string };
+}
+
+export async function fetchCommunityItems(kind: CommunityKind) {
+  return api<CommunityItemPublic[]>(`GET /community/${kind}s`);
+}
+
+export async function fetchMyCommunityItems(credentials: Credentials) {
+  return api<CommunityItemMine[]>('GET /community/mine', authed(credentials));
+}
+
+export async function submitCommunityFormatter(
+  credentials: Credentials,
+  body: SubmitCommunityFormatterInput
+) {
+  return api<CommunityItemMine>('POST /community/formatters', {
+    ...authed(credentials),
+    body,
+  });
+}
+
+export async function submitCommunityTemplate(
+  credentials: Credentials,
+  template: unknown
+) {
+  return api<CommunityItemMine>('POST /community/templates', {
+    ...authed(credentials),
+    body: { template },
+  });
+}
+
+export async function updateCommunityItem(
+  credentials: Credentials,
+  id: string,
+  body: Record<string, unknown>
+) {
+  return api<CommunityItemMine>(
+    `PUT /community/items/${encodeURIComponent(id)}`,
+    { ...authed(credentials), body }
+  );
+}
+
+export async function withdrawCommunityDraft(
+  credentials: Credentials,
+  id: string
+) {
+  return api<CommunityItemMine>(
+    `DELETE /community/items/${encodeURIComponent(id)}/draft`,
+    authed(credentials)
+  );
+}
+
+export async function deleteCommunityItem(
+  credentials: Credentials,
+  id: string
+) {
+  return api<{ deleted: boolean }>(
+    `DELETE /community/items/${encodeURIComponent(id)}`,
+    authed(credentials)
+  );
+}
+
+export async function likeCommunityItem(credentials: Credentials, id: string) {
+  return api<{ liked: boolean; likes: number }>(
+    `POST /community/items/${encodeURIComponent(id)}/like`,
+    authed(credentials)
+  );
+}
+
+export async function probeLinkedAccount(
+  credentials: Credentials,
+  platform: LinkedAccountPlatformId,
+  instanceUrl?: string
+) {
+  return api<LinkedAccountProbeResult>('POST /linked-accounts/probe', {
+    ...authed(credentials),
+    body: { platform, instanceUrl },
+  });
+}
+
+export async function linkAccount(
+  credentials: Credentials,
+  body: {
+    platform: LinkedAccountPlatformId;
+    input: Record<string, unknown>;
+    manifestUrls: string[];
+    label?: string;
+  }
+) {
+  return api<LinkedAccount>('POST /linked-accounts', {
+    ...authed(credentials),
+    body,
+  });
+}
+
+export async function updateLinkedAccount(
+  credentials: Credentials,
+  id: string,
+  patch: { label?: string; autoPush?: boolean; manifestUrls?: string[] }
+) {
+  return api<LinkedAccount>(`PATCH /linked-accounts/${id}`, {
+    ...authed(credentials),
+    body: patch,
+  });
+}
+
+export async function unlinkAccount(credentials: Credentials, id: string) {
+  return api<{ unlinked: boolean }>(
+    `DELETE /linked-accounts/${id}`,
+    authed(credentials)
+  );
+}
+
+export async function pushLinkedAccount(credentials: Credentials, id: string) {
+  return api<LinkedAccountPushResult>(
+    `POST /linked-accounts/${id}/push`,
+    authed(credentials)
+  );
+}
+
+export async function pushAllLinkedAccounts(credentials: Credentials) {
+  return api<LinkedAccountPushAllResult[]>(
+    'POST /linked-accounts/push',
+    authed(credentials)
+  );
+}
+
 /**
  * Fetch a Stremio manifest from a URL
  */
@@ -516,7 +763,6 @@ export type {
   UpdateUserResponse,
   ResolvePatternsResponse,
   ResolveSyncedResponse,
-  FormatStreamResponse,
   CatalogInfo,
   GDriveTokenResponse,
 };

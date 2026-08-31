@@ -6,11 +6,17 @@ import {
   constants,
   createLogger,
   encryptString,
+  getConfigAccessKey,
   hmac,
+  Permission,
+  sessionHasPermission,
   UserRepository,
   type UserAnalyticsRange,
 } from '@aiostreams/core';
-import { userApiRateLimiter } from '../../middlewares/ratelimit.js';
+import {
+  userApiRateLimiter,
+  userCreateRateLimiter,
+} from '../../middlewares/ratelimit.js';
 import { attachSession, injectAccessKey } from '../../middlewares/auth.js';
 import { resolveUuidAliasForUserApi } from '../../middlewares/alias.js';
 import { createResponse } from '../../utils/responses.js';
@@ -66,7 +72,7 @@ router.head('/', async (req, res, next) => {
 router.get('/', async (req, res, next) => {
   let creds;
   try {
-    creds = parseBasicAuthHeader(req);
+    creds = parseBasicAuthHeader(req, { allowEncrypted: false });
   } catch (error) {
     next(error);
     return;
@@ -131,7 +137,7 @@ router.get('/', async (req, res, next) => {
 });
 
 // new user creation
-router.post('/', async (req, res, next) => {
+router.post('/', userCreateRateLimiter, async (req, res, next) => {
   const { config, password } = req.body;
   if (!config || !password) {
     next(
@@ -139,6 +145,22 @@ router.post('/', async (req, res, next) => {
         constants.ErrorCode.MISSING_REQUIRED_FIELDS,
         undefined,
         'config and password are required'
+      )
+    );
+    return;
+  }
+  // Only meaningful while the config-write gate is active; with it off, config
+  // creation is public and there is no session to check.
+  if (
+    getConfigAccessKey() &&
+    req.user &&
+    !sessionHasPermission(req.user, Permission.CreateConfig)
+  ) {
+    next(
+      new APIError(
+        constants.ErrorCode.FORBIDDEN,
+        undefined,
+        'Your account is not allowed to create configurations'
       )
     );
     return;
@@ -172,7 +194,7 @@ router.post('/', async (req, res, next) => {
 router.put('/', async (req, res, next) => {
   let creds;
   try {
-    creds = parseBasicAuthHeader(req);
+    creds = parseBasicAuthHeader(req, { allowEncrypted: false });
   } catch (error) {
     next(error);
     return;
@@ -228,7 +250,7 @@ router.put('/', async (req, res, next) => {
 router.delete('/', async (req, res, next) => {
   let creds;
   try {
-    creds = parseBasicAuthHeader(req);
+    creds = parseBasicAuthHeader(req, { allowEncrypted: false });
   } catch (error) {
     next(error);
     return;
@@ -267,7 +289,7 @@ router.delete('/', async (req, res, next) => {
 router.post('/password', async (req, res, next) => {
   let creds;
   try {
-    creds = parseBasicAuthHeader(req);
+    creds = parseBasicAuthHeader(req, { allowEncrypted: false });
   } catch (error) {
     next(error);
     return;
@@ -327,7 +349,7 @@ router.post('/password', async (req, res, next) => {
 router.post('/verify', async (req, res, next) => {
   let creds;
   try {
-    creds = parseBasicAuthHeader(req);
+    creds = parseBasicAuthHeader(req, { allowEncrypted: false });
   } catch (error) {
     next(error);
     return;
@@ -372,7 +394,7 @@ router.post('/verify', async (req, res, next) => {
 router.get('/analytics', async (req, res, next) => {
   let creds;
   try {
-    creds = parseBasicAuthHeader(req);
+    creds = parseBasicAuthHeader(req, { allowEncrypted: false });
   } catch (error) {
     next(error);
     return;

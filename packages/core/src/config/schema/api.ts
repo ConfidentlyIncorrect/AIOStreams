@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { commaSeparatedList, seconds } from './helpers.js';
+import { byteSize, commaSeparatedList, seconds } from './helpers.js';
 import type { RuntimeConfigSection } from '../types.js';
 
 const nullableString = z.string().nullable();
@@ -106,8 +106,18 @@ export const apiSchema = {
     default: true,
     label: 'Enable search API',
     description:
-      'When true, the /api/search endpoint is mounted and reachable.',
+      'When true, the /api/v1/search endpoint is mounted and reachable.',
     env: 'ENABLE_SEARCH_API',
+    requiresRestart: true,
+    secret: false,
+  },
+  enableNabApi: {
+    schema: z.boolean(),
+    default: true,
+    label: 'Enable newznab/torznab API',
+    description:
+      'When true, the per-user /api/v1/newznab/api and /api/v1/torznab/api endpoints are mounted and reachable. These expose a user’s stream results to newznab/torznab clients (Prowlarr, Sonarr, Radarr) as an indexer, supporting ID and season/episode lookups only.',
+    env: 'ENABLE_NAB_API',
     requiresRestart: true,
     secret: false,
   },
@@ -159,6 +169,16 @@ export const apiSchema = {
       'Comma-separated list of trusted IPs / CIDR ranges. Used when determining the requesting IP. User IP is always trusted via headers regardless of this setting.',
     env: 'TRUSTED_IPS',
     requiresRestart: false,
+    secret: false,
+  },
+  maxJsonBodySize: {
+    schema: byteSize,
+    default: 256 * 1024,
+    label: 'Max JSON request body',
+    description:
+      'Largest JSON request body the API accepts, which bounds saved configurations and uploaded templates. Raise it if large templates are refused with a 413.',
+    env: 'MAX_JSON_BODY_SIZE',
+    requiresRestart: true,
     secret: false,
   },
 } as const satisfies RuntimeConfigSection;

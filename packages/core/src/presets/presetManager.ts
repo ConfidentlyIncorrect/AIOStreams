@@ -38,6 +38,7 @@ import { WebStreamrPreset } from './webstreamr.js';
 import { TMDBAddonPreset } from './tmdb.js';
 import { TorrentsDbPreset } from './torrentsDb.js';
 import { USATVPreset } from './usaTv.js';
+import { USATVNextPreset } from './usaTvNext.js';
 import { ArgentinaTVPreset } from './argentinaTv.js';
 import { OpenSubtitlesV3PlusPreset } from './opensubtitles-v3-plus.js';
 import { SubSourcePreset } from './subsource.js';
@@ -76,6 +77,7 @@ import { NekoBtPreset } from './nekoBt.js';
 import { EasynewsSearchPreset } from './easynewsSearch.js';
 import { SeaDexPreset } from './seadex.js';
 import { StreamNZBPreset } from './streamnzb.js';
+import { DavexPreset } from './davex.js';
 import { HdHubPreset } from './hdhub.js';
 import { BaguettioPreset } from './baguettio.js';
 import { Preset } from './index.js';
@@ -115,12 +117,13 @@ let PRESET_LIST: string[] = [
   'debridio',
   'torbox',
   'torbox-search',
+  'easynews-search',
   'easynews',
   'easynewsPlus',
   'easynewsPlusPlus',
-  'easynews-search',
   'usenet-streamer',
   'streamnzb',
+  'davex',
   'dmm-cast',
   'nuvio-streams',
   'webstreamr',
@@ -131,6 +134,7 @@ let PRESET_LIST: string[] = [
   'yastream',
   'streamasia',
   'usa-tv',
+  'usa-tv-next',
   'argentina-tv',
   'debridio-tv',
   'debridio-watchtower',
@@ -265,6 +269,8 @@ export class PresetManager {
         return TorrentsDbPreset;
       case 'usa-tv':
         return USATVPreset;
+      case 'usa-tv-next':
+        return USATVNextPreset;
       case 'argentina-tv':
         return ArgentinaTVPreset;
       case 'brazuca-torrents':
@@ -331,6 +337,8 @@ export class PresetManager {
         return EasynewsSearchPreset;
       case 'streamnzb':
         return StreamNZBPreset;
+      case 'davex':
+        return DavexPreset;
       case 'hdhub':
         return HdHubPreset;
       case 'baguettio':

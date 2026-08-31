@@ -7,11 +7,12 @@ import { cn } from '@/components/ui/core/styling';
 import React from 'react';
 import { PageControls } from '@/components/shared/page-controls';
 import { useMenu } from '@/context/menu';
-import { Button, IconButton } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/button';
 import { useDisclosure } from '@/hooks/disclosure';
 import { DonationModal } from '@/components/shared/donation-modal';
 import { BiLogInCircle, BiLogOutCircle, BiSearch } from 'react-icons/bi';
 import { useCommandPalette } from '@/context/command-palette';
+import { CommandPaletteTopBarButton } from '@/components/shared/command-palette/search-button';
 import { ConfigModal } from '@/components/config-modal';
 import { useUserData } from '@/context/userData';
 import { toast } from 'sonner';
@@ -61,16 +62,11 @@ export function TopNavbar(props: TopNavbarProps) {
             className="flex items-center w-full gap-3"
           >
             <AppSidebarTrigger />
-            <button
-              type="button"
-              onClick={() => openCommandPalette()}
-              aria-label="Search settings"
-              className="flex-1 flex items-center gap-2 h-9 px-3 rounded-md border border-[--border] bg-[--subtle]/50 hover:bg-[--subtle] text-[--muted] hover:text-[--foreground] transition-colors text-sm truncate"
-            >
-              <BiSearch className="text-base shrink-0" />
-              <span className="flex-1 text-left">Search...</span>
-            </button>
-            {selectedMenu !== 'about' ? (
+            <CommandPaletteTopBarButton
+              label="Search settings"
+              onOpen={openCommandPalette}
+            />
+            {selectedMenu !== 'about' && (
               <div className="flex items-center gap-2 lg:hidden">
                 <PageControls
                   middleContent={
@@ -96,26 +92,6 @@ export function TopNavbar(props: TopNavbarProps) {
                     />
                   }
                 />
-              </div>
-            ) : (
-              <div className="block lg:hidden">
-                <Button
-                  intent="primary-subtle"
-                  size="md"
-                  iconClass="text-3xl"
-                  leftIcon={
-                    uuid && password ? <BiLogOutCircle /> : <BiLogInCircle />
-                  }
-                  onClick={() => {
-                    if (uuid && password) {
-                      confirmClearConfig.open();
-                    } else {
-                      signInModal.open();
-                    }
-                  }}
-                >
-                  {uuid && password ? 'Sign Out' : 'Sign In'}
-                </Button>
               </div>
             )}
           </div>
